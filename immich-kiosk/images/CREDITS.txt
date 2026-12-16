@@ -1,0 +1,6 @@
+icon-*.png are rendered from the Font Awesome Free icons that ImmichKiosk uses
+for its image metadata. Font Awesome Free by Fonticons, Inc.
+(https://fontawesome.com), icons licensed under CC BY 4.0
+(https://creativecommons.org/licenses/by/4.0/).
+
+fade.png is ImmichKiosk's "fade" theme gradient (--fade-gradient).

@@ -1,0 +1,7 @@
+# Your own settings: copied from immich-kiosk/config.example.json
+immich-kiosk/config.json
+
+# Your TV's address for `task deploy`
+.env
+
+.DS_Store

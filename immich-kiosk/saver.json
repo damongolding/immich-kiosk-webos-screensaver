@@ -1,0 +1,17 @@
+{
+  "manifest": 1,
+  "version": "2.4.0",
+  "main": "main.qml",
+  "name": "Immich Kiosk",
+  "description": "Photos from ImmichKiosk with their details, crossfading with a slow pan and zoom. Server settings are in config.json.",
+  "uses": ["level", "choice"],
+  "choices": {
+    "label": "Photos",
+    "default": "all",
+    "options": [
+      { "id": "all", "name": "All photos", "value": "layout=landscape" },
+      { "id": "recent", "name": "Last 30 days", "value": "date=last-30-days&layout=landscape" }
+    ]
+  },
+  "requires": { "webos": 4 }
+}

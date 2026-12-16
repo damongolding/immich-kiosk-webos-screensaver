@@ -1,0 +1,22 @@
+{
+  "kioskUrl": "http://kiosk.local:3000",
+  "password": "",
+  "params": "",
+  "intervalSec": 30,
+  "caption": {
+    "show": true,
+    "fontSize": 17.6,
+    "padding": 48,
+    "date": true,
+    "time": false,
+    "location": true,
+    "people": true,
+    "age": false,
+    "albums": false,
+    "description": false,
+    "camera": false,
+    "exif": false,
+    "memory": true
+  },
+  "debug": false
+}

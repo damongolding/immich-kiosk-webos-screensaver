@@ -1,0 +1,17 @@
+version: 3
+
+# TV_IP comes from .env (not committed): TV_IP=192.168.1.50
+dotenv: [".env"]
+
+tasks:
+  deploy:
+    desc: Copy the screensaver to the TV, replacing the copy already there
+    preconditions:
+      - sh: test -n "$TV_IP"
+        msg: Set TV_IP in .env, e.g. TV_IP=192.168.1.50
+      - sh: test -f immich-kiosk/config.json
+        msg: Copy immich-kiosk/config.example.json to immich-kiosk/config.json and set your Kiosk's address
+    cmds:
+      # scp does not delete, so files removed here would otherwise stay on the TV.
+      - ssh root@$TV_IP 'rm -rf /var/lib/tvweb/screensavers/immich-kiosk'
+      - scp -r immich-kiosk root@$TV_IP:/var/lib/tvweb/screensavers/
