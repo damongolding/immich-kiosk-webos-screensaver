@@ -6,9 +6,10 @@
  * photo's URL and the metadata Kiosk would show with it (following Kiosk's
  * show_* settings). Two Image layers take turns: the next photo loads in the
  * hidden one, then crossfades in. Each photo slowly zooms and drifts while it
- * is shown, and the caption moves to the next corner with each photo, so
- * nothing stays still on the OLED panel. A Kiosk without /image/data, or a
- * failed request, falls back to /image for that photo, without a caption.
+ * is shown, towards its faces when Kiosk gives their position, and the caption
+ * moves to the next corner with each photo, so nothing stays still on the OLED
+ * panel. A Kiosk without /image/data, or a failed request, falls back to
+ * /image for that photo, without a caption.
  * Each request lists the last photos shown, so Kiosk picks one not seen lately.
  *
  * Settings are in config.json beside this file; the photo filter is the
@@ -114,6 +115,9 @@ WebOSWindow {
             }
             showField = shown;
             if (c.params) parts.push(c.params);
+            // Asks for the position of each photo's faces. Kiosk uses the first
+            // of a repeated setting, so an image_effect in params wins.
+            parts.push("image_effect=smart-zoom");
             if (c.password) parts.push("password=" + encodeURIComponent(c.password));
             query = parts.join("&");
             done("");
@@ -272,7 +276,9 @@ WebOSWindow {
         id: layerComponent
         Image {
             id: photo
-            anchors.fill: parent
+            // Sized in startDrift to the whole photo, which can be larger than the screen.
+            width: win.width
+            height: win.height
             fillMode: Image.PreserveAspectCrop
             asynchronous: true
             cache: false
@@ -286,20 +292,60 @@ WebOSWindow {
             property var meta: null
             property string from: ""
 
-            // Ken Burns: a slow zoom, in or out, with a slight drift.
+            // Ken Burns: a slow zoom, in or out, with a slight drift. With faces,
+            // the zoomed in end is also moved towards them.
             function startDrift(ms) {
                 drift.stop();
+                var fill = Math.max(win.width / implicitWidth, win.height / implicitHeight);
+                width = implicitWidth * fill;
+                height = implicitHeight * fill;
+                x = (win.width - width) / 2;
+                y = (win.height - height) / 2;
+
+                var focus = meta && meta.focus ? meta.focus : null;
+                var h = pan(focus ? focus.x : -1, width, win.width, 60);
+                var v = pan(focus ? focus.y : -1, height, win.height, 40);
                 var zoomIn = Math.random() < 0.5;
-                // Never below 1.06, so the drift below never shows an edge.
-                scaleFrom = zoomIn ? 1.06 : 1.16;
-                scaleTo = zoomIn ? 1.16 : 1.06;
-                xFrom = (Math.random() - 0.5) * 60;
-                xTo = (Math.random() - 0.5) * 60;
-                yFrom = (Math.random() - 0.5) * 40;
-                yTo = (Math.random() - 0.5) * 40;
+                scaleFrom = zoomIn ? zoomMin : zoomMax;
+                scaleTo = zoomIn ? zoomMax : zoomMin;
+                xFrom = zoomIn ? h.wide : h.close;
+                xTo = zoomIn ? h.close : h.wide;
+                yFrom = zoomIn ? v.wide : v.close;
+                yTo = zoomIn ? v.close : v.wide;
                 drift.span = ms;
                 drift.start();
             }
+            // How far to move the photo from the middle of the screen, along one
+            // axis, when zoomed out (wide) and zoomed in (close). percent is the
+            // position of the faces in the photo, or -1.
+            function pan(percent, size, screenSize, drift) {
+                var wide = (Math.random() - 0.5) * drift;
+                var close = (Math.random() - 0.5) * drift;
+                if (percent >= 0) {
+                    var face = (percent / 100 - 0.5) * size;
+                    // Zoomed out, only as far as brings the faces 15% onto the screen.
+                    var reach = screenSize * 0.35;
+                    wide = clamp(wide, -reach - face * zoomMin, reach - face * zoomMin);
+                    wide = keepCovered(wide, zoomMin, size, screenSize);
+                    // Zoomed in, towards centring them, but slowly.
+                    close = clamp(close - face * zoomMax, wide - 160, wide + 160);
+                }
+                return {
+                    wide: keepCovered(wide, zoomMin, size, screenSize),
+                    close: keepCovered(close, zoomMax, size, screenSize)
+                };
+            }
+            // Limits a move so the photo's edge never shows.
+            function keepCovered(move, zoom, size, screenSize) {
+                var room = (size * zoom - screenSize) / 2;
+                return clamp(move, -room, room);
+            }
+            function clamp(value, low, high) {
+                return Math.max(low, Math.min(high, value));
+            }
+            // zoomMin leaves room for the drift.
+            property real zoomMin: 1.06
+            property real zoomMax: 1.16
             property real scaleFrom: 1.06
             property real scaleTo: 1.06
             scale: 1.06
