@@ -9,7 +9,6 @@
  * is shown, and the caption moves to the next corner with each photo, so
  * nothing stays still on the OLED panel. A Kiosk without /image/data, or a
  * failed request, falls back to /image for that photo, without a caption.
- * Each request lists the last photos shown, so Kiosk picks one not seen lately.
  *
  * Settings are in config.json beside this file; the photo filter is the
  * screensaver's option in Glasshouse.
@@ -64,7 +63,7 @@ WebOSWindow {
     property int retryMs: 15000
     // How long /image/data has to answer before the photo comes from /image.
     property int dataTimeoutMs: 20000
-    // How many shown photos Kiosk is asked to skip; the same as Kiosk's own history.
+    // How many shown photos Kiosk is asked to skip.
     property int historyLimit: 20
 
     property int loading: 0          // index of the layer loading the next photo
@@ -122,15 +121,13 @@ WebOSWindow {
         xhr.send();
     }
 
-    // A Kiosk address with the query, the photos to skip, and a new t each time,
-    // so neither Qt nor anything between answers from a cache.
+    // A Kiosk address with the query, the history and a new t each time.
     function kioskAddress(path) {
         return kioskUrl + path + "?" + (query ? query + "&" : "")
             + (history.length ? "history=" + history.join(",") + "&" : "") + "t=" + Date.now();
     }
 
-    // Adds a shown photo to the history. Kiosk repeats one only when it finds
-    // no unseen photo, so a repeat starts the history again from that photo.
+    // Adds a photo to the history, or restarts the history from a repeated one.
     function remember(id) {
         history = history.indexOf(id) >= 0 ? [id] : history.concat(id).slice(-historyLimit);
     }
@@ -199,7 +196,6 @@ WebOSWindow {
         fadeIn.restart();
         showCaption(incoming.meta);
         photoFrom = incoming.from;
-        // A photo from /image has no ID to remember.
         if (incoming.meta && incoming.meta.id) remember(incoming.meta.id);
         loading = 1 - index;
         next.restart();
