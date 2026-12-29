@@ -63,12 +63,15 @@ WebOSWindow {
     property int retryMs: 15000
     // How long /image/data has to answer before the photo comes from /image.
     property int dataTimeoutMs: 20000
+    // How many shown photos Kiosk is asked to skip.
+    property int historyLimit: 20
 
     property int loading: 0          // index of the layer loading the next photo
     // Counts /image/data requests; an answer to any but the latest is ignored.
     property int requestSeq: 0
     property var pendingXhr: null    // kept only to abort it on a timeout
     property string photoFrom: ""    // with debug on: where the photo on screen came from
+    property var history: []         // IDs of the last photos shown, oldest first
     property int corner: 0           // 0 bottom-left, 1 bottom-right
     property var captionLines: []
     property string status: ""
@@ -118,10 +121,15 @@ WebOSWindow {
         xhr.send();
     }
 
-    // A Kiosk address with the query and a new t each time, so neither Qt nor
-    // anything between answers from a cache.
+    // A Kiosk address with the query, the history and a new t each time.
     function kioskAddress(path) {
-        return kioskUrl + path + "?" + (query ? query + "&" : "") + "t=" + Date.now();
+        return kioskUrl + path + "?" + (query ? query + "&" : "")
+            + (history.length ? "history=" + history.join(",") + "&" : "") + "t=" + Date.now();
+    }
+
+    // Adds a photo to the history, or restarts the history from a repeated one.
+    function remember(id) {
+        history = history.indexOf(id) >= 0 ? [id] : history.concat(id).slice(-historyLimit);
     }
 
     function layerAt(index) {
@@ -188,6 +196,7 @@ WebOSWindow {
         fadeIn.restart();
         showCaption(incoming.meta);
         photoFrom = incoming.from;
+        if (incoming.meta && incoming.meta.id) remember(incoming.meta.id);
         loading = 1 - index;
         next.restart();
     }
