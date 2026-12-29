@@ -101,18 +101,20 @@ WebOSWindow {
 
             var parts = [];
             if (filter && filter.indexOf("__TVWEB_") !== 0) parts.push(filter);
-            // A switch that is set asks Kiosk for its show_* setting, on or off;
-            // one left out follows Kiosk's own config. Before params, so params
-            // can still override.
+            // params override the settings after them.
+            if (c.params) parts.push(c.params);
+            // Asks Kiosk for each switch's show_* setting, unless params has it.
             var shown = {};
             for (var field in kioskShow) {
+                if (("&" + c.params).indexOf("&" + kioskShow[field] + "=") >= 0) delete cc[field];
                 if (typeof cc[field] === "boolean") parts.push(kioskShow[field] + "=" + cc[field]);
             }
             for (var key in cc) {
                 if (typeof cc[key] === "boolean") shown[key] = cc[key];
             }
             showField = shown;
-            if (c.params) parts.push(c.params);
+            // Asks for the position of each photo's faces.
+            parts.push("image_effect=smart-zoom");
             if (c.password) parts.push("password=" + encodeURIComponent(c.password));
             query = parts.join("&");
             done("");
@@ -268,7 +270,8 @@ WebOSWindow {
         id: layerComponent
         Image {
             id: photo
-            anchors.fill: parent
+            width: win.width
+            height: win.height
             fillMode: Image.PreserveAspectCrop
             asynchronous: true
             cache: false
@@ -282,20 +285,57 @@ WebOSWindow {
             property var meta: null
             property string from: ""
 
-            // Ken Burns: a slow zoom, in or out, with a slight drift.
+            // Ken Burns: a slow zoom, in or out, drifting towards any faces.
             function startDrift(ms) {
                 drift.stop();
+                var fill = Math.max(win.width / implicitWidth, win.height / implicitHeight);
+                width = implicitWidth * fill;
+                height = implicitHeight * fill;
+                x = (win.width - width) / 2;
+                y = (win.height - height) / 2;
+
+                var focus = meta && meta.focus ? meta.focus : null;
+                var h = pan(focus ? focus.x : -1, width, win.width, 60);
+                var v = pan(focus ? focus.y : -1, height, win.height, 40);
                 var zoomIn = Math.random() < 0.5;
-                // Never below 1.06, so the drift below never shows an edge.
-                scaleFrom = zoomIn ? 1.06 : 1.16;
-                scaleTo = zoomIn ? 1.16 : 1.06;
-                xFrom = (Math.random() - 0.5) * 60;
-                xTo = (Math.random() - 0.5) * 60;
-                yFrom = (Math.random() - 0.5) * 40;
-                yTo = (Math.random() - 0.5) * 40;
+                scaleFrom = zoomIn ? zoomMin : zoomMax;
+                scaleTo = zoomIn ? zoomMax : zoomMin;
+                xFrom = zoomIn ? h.wide : h.close;
+                xTo = zoomIn ? h.close : h.wide;
+                yFrom = zoomIn ? v.wide : v.close;
+                yTo = zoomIn ? v.close : v.wide;
                 drift.span = ms;
                 drift.start();
             }
+            // The photo's offset along one axis, zoomed out (wide) and in (close).
+            // percent is the position of the faces, or -1.
+            function pan(percent, size, screenSize, drift) {
+                var wide = (Math.random() - 0.5) * drift;
+                var close = (Math.random() - 0.5) * drift;
+                if (percent >= 0) {
+                    var face = (percent / 100 - 0.5) * size;
+                    // Keeps the faces 15% from the edge of the screen.
+                    var reach = screenSize * 0.35;
+                    wide = clamp(wide, -reach - face * zoomMin, reach - face * zoomMin);
+                    wide = keepCovered(wide, zoomMin, size, screenSize);
+                    // Moves up to 160px towards the faces.
+                    close = clamp(close - face * zoomMax, wide - 160, wide + 160);
+                }
+                return {
+                    wide: keepCovered(wide, zoomMin, size, screenSize),
+                    close: keepCovered(close, zoomMax, size, screenSize)
+                };
+            }
+            // Limits a move to the photo's edges.
+            function keepCovered(move, zoom, size, screenSize) {
+                var room = (size * zoom - screenSize) / 2;
+                return clamp(move, -room, room);
+            }
+            function clamp(value, low, high) {
+                return Math.max(low, Math.min(high, value));
+            }
+            property real zoomMin: 1.06
+            property real zoomMax: 1.16
             property real scaleFrom: 1.06
             property real scaleTo: 1.06
             scale: 1.06

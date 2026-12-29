@@ -10,9 +10,9 @@ rooted LG webOS TVs that shows photos from
 styled as Kiosk shows them.
 
 It is native QML, not a web page, so it does not depend on the TV's old built-in
-browser. Each photo crossfades into the next and slowly zooms and drifts while it
-is shown, and the caption alternates between the bottom-left and bottom-right
-corners, so nothing stays still on an OLED panel.
+browser. Each photo crossfades into the next and slowly zooms and drifts while
+it is shown, towards any faces in it, and the caption alternates between the
+bottom-left and bottom-right corners, so nothing stays still on an OLED panel.
 
 ## Requirements
 
@@ -24,6 +24,9 @@ corners, so nothing stays still on an OLED panel.
   - Each request tells Kiosk the last 20 photos shown, so it skips them while
     there are others to show. The list starts empty each time the screensaver
     starts.
+  - Zooming towards faces needs a Kiosk whose `/image/data` returns `focus`.
+    Without it, photos zoom on their middle. To turn it off, put
+    `image_effect=none` in `params`.
 
 ## Install
 
