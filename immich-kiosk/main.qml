@@ -9,6 +9,7 @@
  * is shown, and the caption moves to the next corner with each photo, so
  * nothing stays still on the OLED panel. A Kiosk without /image/data, or a
  * failed request, falls back to /image for that photo, without a caption.
+ * Each request lists the last photos shown, so Kiosk picks one not seen lately.
  *
  * Settings are in config.json beside this file; the photo filter is the
  * screensaver's option in Glasshouse.
@@ -63,12 +64,15 @@ WebOSWindow {
     property int retryMs: 15000
     // How long /image/data has to answer before the photo comes from /image.
     property int dataTimeoutMs: 20000
+    // How many shown photos Kiosk is asked to skip; the same as Kiosk's own history.
+    property int historyLimit: 20
 
     property int loading: 0          // index of the layer loading the next photo
     // Counts /image/data requests; an answer to any but the latest is ignored.
     property int requestSeq: 0
     property var pendingXhr: null    // kept only to abort it on a timeout
     property string photoFrom: ""    // with debug on: where the photo on screen came from
+    property var history: []         // IDs of the last photos shown, oldest first
     property int corner: 0           // 0 bottom-left, 1 bottom-right
     property var captionLines: []
     property string status: ""
@@ -118,10 +122,17 @@ WebOSWindow {
         xhr.send();
     }
 
-    // A Kiosk address with the query and a new t each time, so neither Qt nor
-    // anything between answers from a cache.
+    // A Kiosk address with the query, the photos to skip, and a new t each time,
+    // so neither Qt nor anything between answers from a cache.
     function kioskAddress(path) {
-        return kioskUrl + path + "?" + (query ? query + "&" : "") + "t=" + Date.now();
+        return kioskUrl + path + "?" + (query ? query + "&" : "")
+            + (history.length ? "history=" + history.join(",") + "&" : "") + "t=" + Date.now();
+    }
+
+    // Adds a shown photo to the history. Kiosk repeats one only when it finds
+    // no unseen photo, so a repeat starts the history again from that photo.
+    function remember(id) {
+        history = history.indexOf(id) >= 0 ? [id] : history.concat(id).slice(-historyLimit);
     }
 
     function layerAt(index) {
@@ -188,6 +199,8 @@ WebOSWindow {
         fadeIn.restart();
         showCaption(incoming.meta);
         photoFrom = incoming.from;
+        // A photo from /image has no ID to remember.
+        if (incoming.meta && incoming.meta.id) remember(incoming.meta.id);
         loading = 1 - index;
         next.restart();
     }

@@ -21,6 +21,9 @@ corners, so nothing stays still on an OLED panel.
   - Photos come from Kiosk's `/image/data` endpoint, which returns the photo's
     address and its details. A Kiosk without it still works: the screensaver
     falls back to `/image`, without captions.
+  - Each request tells Kiosk the last 20 photos shown, so it skips them while
+    there are others to show. The list starts empty each time the screensaver
+    starts.
 
 ## Install
 
