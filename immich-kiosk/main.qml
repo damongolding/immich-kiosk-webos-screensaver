@@ -6,10 +6,9 @@
  * photo's URL and the metadata Kiosk would show with it (following Kiosk's
  * show_* settings). Two Image layers take turns: the next photo loads in the
  * hidden one, then crossfades in. Each photo slowly zooms and drifts while it
- * is shown, towards its faces when Kiosk gives their position, and the caption
- * moves to the next corner with each photo, so nothing stays still on the OLED
- * panel. A Kiosk without /image/data, or a failed request, falls back to
- * /image for that photo, without a caption.
+ * is shown, and the caption moves to the next corner with each photo, so
+ * nothing stays still on the OLED panel. A Kiosk without /image/data, or a
+ * failed request, falls back to /image for that photo, without a caption.
  * Each request lists the last photos shown, so Kiosk picks one not seen lately.
  *
  * Settings are in config.json beside this file; the photo filter is the
@@ -103,11 +102,9 @@ WebOSWindow {
 
             var parts = [];
             if (filter && filter.indexOf("__TVWEB_") !== 0) parts.push(filter);
-            // Kiosk uses the first of a repeated setting, so params override
-            // everything after them.
+            // params override the settings after them.
             if (c.params) parts.push(c.params);
-            // A switch that is set asks Kiosk for its show_* setting, on or off;
-            // one left out, or set in params, follows Kiosk's answer.
+            // Asks Kiosk for each switch's show_* setting, unless params has it.
             var shown = {};
             for (var field in kioskShow) {
                 if (("&" + c.params).indexOf("&" + kioskShow[field] + "=") >= 0) delete cc[field];
@@ -277,7 +274,6 @@ WebOSWindow {
         id: layerComponent
         Image {
             id: photo
-            // Sized in startDrift to the whole photo, which can be larger than the screen.
             width: win.width
             height: win.height
             fillMode: Image.PreserveAspectCrop
@@ -293,8 +289,7 @@ WebOSWindow {
             property var meta: null
             property string from: ""
 
-            // Ken Burns: a slow zoom, in or out, with a slight drift. With faces,
-            // the zoomed in end is also moved towards them.
+            // Ken Burns: a slow zoom, in or out, drifting towards any faces.
             function startDrift(ms) {
                 drift.stop();
                 var fill = Math.max(win.width / implicitWidth, win.height / implicitHeight);
@@ -316,19 +311,18 @@ WebOSWindow {
                 drift.span = ms;
                 drift.start();
             }
-            // How far to move the photo from the middle of the screen, along one
-            // axis, when zoomed out (wide) and zoomed in (close). percent is the
-            // position of the faces in the photo, or -1.
+            // The photo's offset along one axis, zoomed out (wide) and in (close).
+            // percent is the position of the faces, or -1.
             function pan(percent, size, screenSize, drift) {
                 var wide = (Math.random() - 0.5) * drift;
                 var close = (Math.random() - 0.5) * drift;
                 if (percent >= 0) {
                     var face = (percent / 100 - 0.5) * size;
-                    // Zoomed out, only as far as brings the faces 15% onto the screen.
+                    // Keeps the faces 15% from the edge of the screen.
                     var reach = screenSize * 0.35;
                     wide = clamp(wide, -reach - face * zoomMin, reach - face * zoomMin);
                     wide = keepCovered(wide, zoomMin, size, screenSize);
-                    // Zoomed in, towards centring them, but slowly.
+                    // Moves up to 160px towards the faces.
                     close = clamp(close - face * zoomMax, wide - 160, wide + 160);
                 }
                 return {
@@ -336,7 +330,7 @@ WebOSWindow {
                     close: keepCovered(close, zoomMax, size, screenSize)
                 };
             }
-            // Limits a move so the photo's edge never shows.
+            // Limits a move to the photo's edges.
             function keepCovered(move, zoom, size, screenSize) {
                 var room = (size * zoom - screenSize) / 2;
                 return clamp(move, -room, room);
@@ -344,7 +338,6 @@ WebOSWindow {
             function clamp(value, low, high) {
                 return Math.max(low, Math.min(high, value));
             }
-            // zoomMin leaves room for the drift.
             property real zoomMin: 1.06
             property real zoomMax: 1.16
             property real scaleFrom: 1.06
