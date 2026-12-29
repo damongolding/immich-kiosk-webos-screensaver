@@ -103,20 +103,21 @@ WebOSWindow {
 
             var parts = [];
             if (filter && filter.indexOf("__TVWEB_") !== 0) parts.push(filter);
+            // Kiosk uses the first of a repeated setting, so params override
+            // everything after them.
+            if (c.params) parts.push(c.params);
             // A switch that is set asks Kiosk for its show_* setting, on or off;
-            // one left out follows Kiosk's own config. Before params, so params
-            // can still override.
+            // one left out, or set in params, follows Kiosk's answer.
             var shown = {};
             for (var field in kioskShow) {
+                if (("&" + c.params).indexOf("&" + kioskShow[field] + "=") >= 0) delete cc[field];
                 if (typeof cc[field] === "boolean") parts.push(kioskShow[field] + "=" + cc[field]);
             }
             for (var key in cc) {
                 if (typeof cc[key] === "boolean") shown[key] = cc[key];
             }
             showField = shown;
-            if (c.params) parts.push(c.params);
-            // Asks for the position of each photo's faces. Kiosk uses the first
-            // of a repeated setting, so an image_effect in params wins.
+            // Asks for the position of each photo's faces.
             parts.push("image_effect=smart-zoom");
             if (c.password) parts.push("password=" + encodeURIComponent(c.password));
             query = parts.join("&");
